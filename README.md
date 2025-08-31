@@ -117,6 +117,6 @@ Model Accuracy: 0.92
 ## 👨‍💻 Author
 
 **Vipun Sanjana**
-*Software Engineer | Full Stack | MLOps & DevOps*
+*Software Engineer | Full Stack | ML & DevOps*
 
 ---
