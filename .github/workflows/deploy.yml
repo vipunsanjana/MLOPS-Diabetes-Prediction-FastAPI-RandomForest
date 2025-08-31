@@ -1,0 +1,55 @@
+name: CI/CD - Diabetes API
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-and-deploy:
+    runs-on: self-hosted  
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      # ---------- Build & Push Docker Image ----------
+      - name: Log in to DockerHub
+        run: echo "${{ secrets.DOCKERHUB_TOKEN }}" | docker login -u "${{ secrets.DOCKERHUB_USERNAME }}" --password-stdin
+
+      - name: Build Docker Image
+        run: docker build -t ${{ secrets.DOCKERHUB_USERNAME }}/diabetes-api:latest .
+
+      - name: Push Docker Image
+        run: docker push ${{ secrets.DOCKERHUB_USERNAME }}/diabetes-api:latest
+
+      # ---------- Setup kind cluster (if missing) ----------
+      - name: Install kind (if not installed)
+        run: |
+          if ! command -v kind &> /dev/null; then
+            echo "Installing kind..."
+            curl -Lo ./kind https://kind.sigs.k8s.io/dl/v0.23.0/kind-linux-amd64
+            chmod +x ./kind
+            sudo mv ./kind /usr/local/bin/kind
+          fi
+
+      - name: Create kind cluster if not exists
+        run: |
+          if ! kind get clusters | grep -q "diabetes-cluster"; then
+            echo "Creating kind cluster..."
+            kind create cluster --name diabetes-cluster
+          else
+            echo "✅ Kind cluster already exists"
+          fi
+
+      - name: Configure kubectl
+        run: |
+          kind get kubeconfig --name diabetes-cluster > $HOME/.kube/config
+
+      # ---------- Deploy to Kubernetes ----------
+      - name: Apply Kubernetes Manifest
+        run: kubectl apply -f k8s-deploye.yml
+
+      - name: Verify Deployment
+        run: |
+          kubectl rollout status deployment/diabetes-api
+          kubectl get svc diabetes-api-service
